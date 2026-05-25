@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="theme-color" content="#185FA5"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="SmartBook"/>
+<meta name="description" content="AI 기반 스마트 가계부 — 토스 알림 자동 감지, 소비 분석, 카드 추천"/>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="apple-touch-icon" href="/icons/icon-192.png"/>
+<link rel="icon" type="image/png" href="/icons/icon-192.png"/>
+<title>SmartBook – AI 스마트 가계부</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg-primary:#fff;--bg-secondary:#f5f5f5;--bg-tertiary:#f0f0f0;
+  --text-primary:#111;--text-secondary:#666;
+  --border:#e0e0e0;--border-hover:#bbb;
+  --blue:#185FA5;--blue-light:#E6F1FB;--blue-dark:#0C447C;
+  --red:#E24B4A;--green:#639922;--amber:#EF9F27;
+  --radius-md:8px;--radius-lg:12px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg-primary:#1a1a1a;--bg-secondary:#242424;--bg-tertiary:#141414;
+    --text-primary:#f0f0f0;--text-secondary:#999;
+    --border:#333;--border-hover:#555;
+    --blue-light:#0a1e30;
+  }
+}
+html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg-tertiary);color:var(--text-primary);-webkit-tap-highlight-color:transparent}
+.app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg-tertiary)}
+/* header */
+.header{padding:16px 16px 0;display:flex;align-items:center;justify-content:space-between}
+.header-title{font-size:20px;font-weight:600}
+.header-sub{font-size:12px;color:var(--text-secondary)}
+.toss-btn{display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:20px;border:1px solid var(--border);background:var(--bg-primary);cursor:pointer;font-size:12px;font-weight:500;color:var(--text-primary)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--red);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+/* nav */
+.nav{display:flex;background:var(--bg-primary);border-top:1px solid var(--border);padding:4px 0 env(safe-area-inset-bottom);margin-top:auto;position:sticky;bottom:0}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border:none;background:none;cursor:pointer;color:var(--text-secondary);font-size:10px;transition:color .15s}
+.nav-btn.active{color:var(--blue)}
+.nav-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* content area */
+.content{flex:1;overflow-y:auto;padding:12px 16px 16px}
+.page{display:none}.page.active{display:block}
+/* cards */
+.card{background:var(--bg-primary);border-radius:var(--radius-lg);border:1px solid var(--border);padding:14px 16px;margin-bottom:10px}
+/* metrics */
+.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.metric{background:var(--bg-primary);border-radius:var(--radius-md);padding:10px 8px;text-align:center;border:1px solid var(--border)}
+.metric .lb{font-size:11px;color:var(--text-secondary);margin-bottom:3px}
+.metric .vl{font-size:17px;font-weight:600}
+.vl.red{color:var(--red)}.vl.green{color:var(--green)}
+/* section title */
+.stitle{font-size:14px;font-weight:600;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.stitle svg{width:16px;height:16px;stroke:var(--text-secondary);fill:none;stroke-width:2}
+/* tx list */
+.tx-item{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.tx-item:last-child{border-bottom:none}
+.tx-ico{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.tx-info{flex:1;min-width:0}
+.tx-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-sub{font-size:11px;color:var(--text-secondary);margin-top:2px}
+.tx-amt{font-size:14px;font-weight:600;color:var(--red);white-space:nowrap}
+/* badge */
+.badge{display:inline-block;font-size:10px;padding:2px 7px;border-radius:10px;font-weight:500}
+.b-food{background:#FAEEDA;color:#854F0B}.b-transport{background:#E6F1FB;color:#185FA5}
+.b-shop{background:#FBEAF0;color:#993556}.b-cafe{background:#EAF3DE;color:#3B6D11}
+.b-delivery{background:#FAECE7;color:#993C1D}.b-etc{background:#f0f0f0;color:#555}
+.b-dutch{background:#EEEDFE;color:#3C3489}
+/* progress */
+.prog-bar{height:8px;background:var(--bg-secondary);border-radius:4px;overflow:hidden;margin:6px 0}
+.prog-fill{height:100%;border-radius:4px;transition:width .4s}
+.prog-ok{background:var(--green)}.prog-warn{background:var(--amber)}.prog-over{background:var(--red)}
+.prog-row{display:flex;justify-content:space-between;font-size:11px;color:var(--text-secondary)}
+/* buttons */
+.btn{padding:10px 16px;border-radius:var(--radius-md);border:1px solid var(--border);background:var(--bg-primary);cursor:pointer;font-size:14px;color:var(--text-primary);transition:opacity .1s;font-weight:500}
+.btn:active{opacity:.7}
+.btn-primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn-block{width:100%}
+/* input */
+.input-row{display:flex;gap:8px;margin-bottom:10px;align-items:flex-end}
+.ig{flex:1;display:flex;flex-direction:column;gap:4px}
+.ig label{font-size:11px;color:var(--text-secondary)}
+.ig input,.ig select{width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--bg-primary);color:var(--text-primary);font-size:14px;-webkit-appearance:none;appearance:none}
+/* chart */
+.chart-wrap{position:relative;width:100%;height:200px}
+/* tab */
+.tabs{display:flex;gap:0;margin-bottom:12px;border-bottom:1px solid var(--border)}
+.tab{padding:8px 12px;border:none;background:none;cursor:pointer;font-size:13px;color:var(--text-secondary);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.active{color:var(--blue);font-weight:600;border-bottom-color:var(--blue)}
+/* heatmap */
+.hm-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.hm-day-labels{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:3px}
+.hm-day-labels span{font-size:10px;color:var(--text-secondary);text-align:center}
+.hm-cell{aspect-ratio:1;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:9px}
+/* ai */
+.ai-box{background:var(--bg-secondary);border-radius:var(--radius-md);padding:12px;font-size:13px;line-height:1.7;white-space:pre-wrap;min-height:50px;color:var(--text-primary)}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--text-secondary);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* card rec */
+.crec{border-left:3px solid var(--blue);padding-left:12px;margin-bottom:10px}
+.crec-name{font-size:14px;font-weight:600}
+.crec-desc{font-size:12px;color:var(--text-secondary);margin-top:3px;line-height:1.5}
+/* habit */
+.habit{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}
+.habit:last-child{border-bottom:none}
+.habit-ico{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+/* empty */
+.empty{text-align:center;padding:24px;color:var(--text-secondary);font-size:13px}
+/* toss modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:999}
+.modal{background:var(--bg-primary);border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:480px;animation:up .22s ease}
+@keyframes up{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.toss-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.toss-logo{width:40px;height:40px;border-radius:10px;background:#0064FF;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;flex-shrink:0}
+.modal-title{font-size:16px;font-weight:600}
+.modal-sub{font-size:13px;color:var(--text-secondary)}
+.action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.action-btn{padding:14px 8px;border-radius:var(--radius-lg);border:1px solid var(--border);background:var(--bg-primary);cursor:pointer;font-size:13px;font-weight:600;color:var(--text-primary);display:flex;flex-direction:column;align-items:center;gap:5px;transition:background .1s}
+.action-btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8}
+.action-btn:active{background:var(--bg-secondary)}
+.action-btn.primary{background:var(--blue);color:#fff;border-color:var(--blue)}
+/* dutch panel */
+.dutch-panel{display:none;background:var(--bg-secondary);border-radius:var(--radius-md);padding:14px;margin-top:10px}
+.dutch-panel.open{display:block}
+.dutch-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.dutch-row label{font-size:13px;color:var(--text-secondary)}
+.counter{display:flex;align-items:center;border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden}
+.counter button{width:38px;height:38px;border:none;background:var(--bg-primary);cursor:pointer;font-size:20px;color:var(--text-primary);display:flex;align-items:center;justify-content:center}
+.counter span{width:44px;text-align:center;font-size:16px;font-weight:600;background:var(--bg-primary);height:38px;display:flex;align-items:center;justify-content:center;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.dutch-preview{display:flex;justify-content:space-between;align-items:center;background:var(--bg-primary);border-radius:var(--radius-md);padding:10px 14px;margin-bottom:10px;border:1px solid var(--border)}
+.dutch-preview .share{font-size:18px;font-weight:700;color:var(--blue)}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div>
+      <div class="header-title">SmartBook 💰</div>
+      <div class="header-sub" id="month-label"></div>
+    </div>
+    <button class="toss-btn" onclick="triggerToss()">
+      <span class="dot"></span>토스 알림
+    </button>
+  </div>
+
+  <div class="content">
+    <!-- HOME -->
+    <div id="pg-home" class="page active">
+      <div class="metric-row">
+        <div class="metric"><div class="lb">이번달 지출</div><div class="vl red" id="m-total">0원</div></div>
+        <div class="metric"><div class="lb">목표 잔여</div><div class="vl" id="m-remain">-</div></div>
+        <div class="metric"><div class="lb">건수</div><div class="vl" id="m-count">0건</div></div>
+      </div>
+      <div class="card" id="goal-card">
+        <div id="goal-prog-wrap" style="display:none">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+            <span style="font-weight:600">이번달 목표</span><span id="prog-pct" style="font-weight:600"></span>
+          </div>
+          <div class="prog-bar"><div class="prog-fill" id="prog-bar" style="width:0%"></div></div>
+          <div class="prog-row"><span id="prog-spent"></span><span id="prog-goal"></span></div>
+        </div>
+        <div id="no-goal" style="font-size:13px;color:var(--text-secondary);text-align:center;padding:4px 0">목표 탭에서 이번달 목표 금액을 설정하세요</div>
+      </div>
+      <div class="card">
+        <div class="stitle">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12,6 12,12 16,14"/></svg>최근 지출
+        </div>
+        <div id="recent-list"><div class="empty">아직 지출 내역이 없어요<br>토스 알림을 눌러보세요!</div></div>
+      </div>
+      <div class="card" onclick="triggerToss()" style="cursor:pointer;display:flex;gap:10px;align-items:center">
+        <div style="font-size:28px">📱</div>
+        <div>
+          <div style="font-size:14px;font-weight:600">토스 결제 알림 시뮬레이션</div>
+          <div style="font-size:12px;color:var(--text-secondary)">눌러서 가상 결제 알림 받기</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TX -->
+    <div id="pg-tx" class="page">
+      <div class="card">
+        <div class="stitle">직접 입력</div>
+        <div class="input-row">
+          <div class="ig"><label>가맹점</label><input id="inp-name" placeholder="스타벅스"/></div>
+          <div class="ig"><label>금액</label><input id="inp-amt" type="number" placeholder="6500"/></div>
+        </div>
+        <div class="input-row">
+          <div class="ig"><label>카테고리</label>
+            <select id="inp-cat">
+              <option value="food">🍽️ 식비</option><option value="cafe">☕ 카페</option>
+              <option value="delivery">🛵 배달</option><option value="transport">🚇 교통</option>
+              <option value="shop">🛍️ 쇼핑</option><option value="etc">📦 기타</option>
+            </select>
+          </div>
+          <div class="ig"><label>메모</label><input id="inp-memo" placeholder="(선택)"/></div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-primary" onclick="addManual()" style="flex:1">추가</button>
+          <button class="btn" onclick="addDummy()" style="font-size:12px">샘플 데이터</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="stitle">전체 내역</div>
+        <div id="all-list"><div class="empty">내역이 없어요</div></div>
+      </div>
+    </div>
+
+    <!-- CHART -->
+    <div id="pg-chart" class="page">
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" onclick="switchTab('monthly',this)">월별</button>
+          <button class="tab" onclick="switchTab('weekly',this)">주별</button>
+          <button class="tab" onclick="switchTab('heatmap',this)">지출 큰 날</button>
+          <button class="tab" onclick="switchTab('category',this)">카테고리</button>
+        </div>
+        <div id="ct-monthly"><div class="chart-wrap"><canvas id="c-bar" role="img" aria-label="월별 지출 막대그래프">월별 지출 데이터</canvas></div></div>
+        <div id="ct-weekly" style="display:none"><div class="chart-wrap"><canvas id="c-line" role="img" aria-label="주별 지출 그래프">주별 지출 데이터</canvas></div></div>
+        <div id="ct-heatmap" style="display:none">
+          <div class="hm-day-labels"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+          <div class="hm-grid" id="hm-grid"></div>
+          <div style="display:flex;align-items:center;gap:5px;margin-top:10px;font-size:11px;color:var(--text-secondary)">
+            <span>적음</span>
+            <div style="width:11px;height:11px;border-radius:2px;background:#E6F1FB"></div>
+            <div style="width:11px;height:11px;border-radius:2px;background:#85B7EB"></div>
+            <div style="width:11px;height:11px;border-radius:2px;background:#378ADD"></div>
+            <div style="width:11px;height:11px;border-radius:2px;background:#185FA5"></div>
+            <div style="width:11px;height:11px;border-radius:2px;background:#042C53"></div>
+            <span>많음</span>
+          </div>
+        </div>
+        <div id="ct-category" style="display:none">
+          <div style="display:flex;align-items:flex-start;gap:12px">
+            <div style="position:relative;width:140px;height:140px;flex-shrink:0"><canvas id="c-pie" role="img" aria-label="카테고리 지출 비중">카테고리 데이터</canvas></div>
+            <div id="cat-legend" style="flex:1;font-size:12px;display:flex;flex-direction:column;gap:7px;padding-top:4px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI -->
+    <div id="pg-ai" class="page">
+      <div class="card">
+        <div class="stitle">AI 소비 분석</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="btn" onclick="runAI('analysis')" style="font-size:12px">📊 이번달 분석</button>
+          <button class="btn" onclick="runAI('plan')" style="font-size:12px">📅 다음달 계획</button>
+          <button class="btn" onclick="runAI('habit')" style="font-size:12px">🪞 습관 분석</button>
+        </div>
+        <div class="ai-box" id="ai-main">AI 분석 버튼을 눌러보세요.</div>
+      </div>
+      <div class="card">
+        <div class="stitle">카드 / 통장 추천</div>
+        <button class="btn btn-primary btn-block" onclick="runAI('card')" style="margin-bottom:10px;font-size:13px">내 소비 패턴으로 추천받기</button>
+        <div class="ai-box" id="ai-card">추천 버튼을 눌러보세요.</div>
+      </div>
+      <div class="card">
+        <div class="stitle">소비 습관 개선</div>
+        <button class="btn btn-block" onclick="runAI('improve')" style="margin-bottom:10px;font-size:13px">고쳐야 할 소비습관 분석</button>
+        <div class="ai-box" id="ai-habit">분석 버튼을 눌러보세요.</div>
+      </div>
+    </div>
+
+    <!-- GOAL -->
+    <div id="pg-goal" class="page">
+      <div class="card">
+        <div class="stitle">이번달 목표 금액</div>
+        <div class="input-row">
+          <div class="ig"><label>목표 금액 (원)</label><input id="goal-inp" type="number" placeholder="500000"/></div>
+          <button class="btn btn-primary" onclick="setGoal()" style="align-self:flex-end;white-space:nowrap">설정</button>
+        </div>
+        <div id="goal-status" style="font-size:13px;color:var(--text-secondary)">목표를 설정하면 홈에서 진행도를 볼 수 있어요.</div>
+      </div>
+      <div class="card">
+        <div class="stitle">절약 팁</div>
+        <div class="habit"><div class="habit-ico" style="background:#FAEEDA">🛵</div><div><div style="font-size:14px;font-weight:600">배달 주문 줄이기</div><div style="font-size:12px;color:var(--text-secondary);margin-top:2px">주 2회 이상이면 월 3~5만원 절약 가능</div></div></div>
+        <div class="habit"><div class="habit-ico" style="background:#EAF3DE">☕</div><div><div style="font-size:14px;font-weight:600">카페 지출 점검</div><div style="font-size:12px;color:var(--text-secondary);margin-top:2px">텀블러 이용 시 음료 할인 혜택 활용</div></div></div>
+        <div class="habit"><div class="habit-ico" style="background:#FCEBEB">🛍️</div><div><div style="font-size:14px;font-weight:600">충동 쇼핑 방지</div><div style="font-size:12px;color:var(--text-secondary);margin-top:2px">장바구니 24시간 후 재확인 규칙</div></div></div>
+      </div>
+      <div class="card">
+        <div class="stitle">추천 카드 미리보기</div>
+        <div class="crec"><div class="crec-name">현대카드 ZERO Edition3</div><div class="crec-desc">전 가맹점 1% 즉시 할인 · 대중교통 10%<br>연회비 1만원</div></div>
+        <div class="crec"><div class="crec-name">카카오뱅크 세이프박스</div><div class="crec-desc">수시입출금 + 연 2% 이자 · 연회비 없음</div></div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" onclick="goPage('home',this)">
+      <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>홈
+    </button>
+    <button class="nav-btn" onclick="goPage('tx',this)">
+      <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>내역
+    </button>
+    <button class="nav-btn" onclick="goPage('chart',this)">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>통계
+    </button>
+    <button class="nav-btn" onclick="goPage('ai',this)">
+      <svg viewBox="0 0 24 24"><path d="M12 2a4 4 0 0 1 4 4v1h1a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4z"/><circle cx="9" cy="13" r="1"/><circle cx="15" cy="13" r="1"/></svg>AI분석
+    </button>
+    <button class="nav-btn" onclick="goPage('goal',this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>목표
+    </button>
+  </nav>
+</div>
+
+<!-- TOSS MODAL -->
+<div class="overlay" id="overlay" style="display:none" onclick="overlayClose(event)">
+  <div class="modal">
+    <div class="toss-head">
+      <div class="toss-logo">T</div>
+      <div>
+        <div style="font-size:12px;color:var(--text-secondary)">토스</div>
+        <div class="modal-title" id="modal-title"></div>
+      </div>
+    </div>
+    <div class="modal-sub">가계부에 어떻게 반영할까요?</div>
+    <div class="action-grid" style="margin-top:12px">
+      <button class="action-btn primary" onclick="handleToss('apply')">
+        <svg viewBox="0 0 24 24"><polyline points="20,6 9,17 4,12"/></svg>반영
+      </button>
+      <button class="action-btn" onclick="handleToss('skip')">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>미반영
+      </button>
+      <button class="action-btn" onclick="toggleDutch()">
+        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>더치페이
+      </button>
+      <button class="action-btn" onclick="handleToss('etc')">
+        <svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>기타
+      </button>
+    </div>
+
+    <div class="dutch-panel" id="dutch-panel">
+      <div class="dutch-row">
+        <label>총 인원</label>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="counter">
+            <button onclick="changePeople(-1)">−</button>
+            <span id="dutch-count">2</span>
+            <button onclick="changePeople(1)">+</button>
+          </div>
+          <span style="font-size:13px;color:var(--text-secondary)">명</span>
+        </div>
+      </div>
+      <div class="dutch-preview">
+        <div>
+          <div style="font-size:11px;color:var(--text-secondary)">총 결제금액</div>
+          <div id="dp-total" style="font-size:14px;font-weight:600"></div>
+        </div>
+        <div style="font-size:20px;color:var(--text-secondary)">÷<span id="dp-n">2</span></div>
+        <div style="text-align:right">
+          <div style="font-size:11px;color:var(--text-secondary)">내가 낼 금액</div>
+          <div class="share" id="dp-share"></div>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" onclick="handleToss('dutch')">이 금액으로 반영하기</button>
+    </div>
+
+    <button class="btn btn-block" onclick="closeToss()" style="margin-top:8px;font-size:13px;color:var(--text-secondary)">닫기</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const CL={food:'식비',cafe:'카페',delivery:'배달',transport:'교통',shop:'쇼핑',etc:'기타'};
+const CI={food:'🍽️',cafe:'☕',delivery:'🛵',transport:'🚇',shop:'🛍️',etc:'📦'};
+const CC={food:'#EF9F27',cafe:'#639922',delivery:'#E24B4A',transport:'#378ADD',shop:'#D4537E',etc:'#888780'};
+const SAMPLES=[
+  {name:'스타벅스',amt:6500,cat:'cafe'},{name:'배달의민족',amt:18900,cat:'delivery'},
+  {name:'GS25',amt:3200,cat:'etc'},{name:'지하철',amt:1400,cat:'transport'},
+  {name:'올리브영',amt:32000,cat:'shop'},{name:'맥도날드',amt:8700,cat:'food'},
+  {name:'쿠팡',amt:45000,cat:'shop'},{name:'요기요',amt:14500,cat:'delivery'},
+  {name:'투썸플레이스',amt:7200,cat:'cafe'},{name:'버스',amt:1400,cat:'transport'},
+];
+let txs=JSON.parse(localStorage.getItem('sb_tx')||'[]');
+let goal=parseInt(localStorage.getItem('sb_goal')||'0');
+let curToss=null,dutchN=2,tossIdx=0;
+let bChart=null,lChart=null,pChart=null;
+
+const fmt=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const getMonth=()=>{const n=new Date();return txs.filter(t=>{const d=new Date(t.date);return d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear();});};
+const save=()=>localStorage.setItem('sb_tx',JSON.stringify(txs));
+
+function updateHome(){
+  const n=new Date();
+  document.getElementById('month-label').textContent=`${n.getFullYear()}년 ${n.getMonth()+1}월`;
+  const mt=getMonth(),total=mt.reduce((s,t)=>s+t.amount,0);
+  document.getElementById('m-total').textContent=fmt(total);
+  document.getElementById('m-count').textContent=mt.length+'건';
+  if(goal>0){
+    const rem=goal-total,pct=Math.min(Math.round(total/goal*100),100);
+    const el=document.getElementById('m-remain');
+    el.textContent=fmt(Math.abs(rem));el.className='vl '+(rem<0?'red':'green');
+    document.getElementById('goal-prog-wrap').style.display='block';
+    document.getElementById('no-goal').style.display='none';
+    const bar=document.getElementById('prog-bar');
+    bar.style.width=pct+'%';bar.className='prog-fill '+(pct>=100?'prog-over':pct>=80?'prog-warn':'prog-ok');
+    document.getElementById('prog-pct').textContent=pct+'%';
+    document.getElementById('prog-spent').textContent=fmt(total)+' 사용';
+    document.getElementById('prog-goal').textContent='목표 '+fmt(goal);
+  }else{
+    document.getElementById('m-remain').textContent='-';
+    document.getElementById('goal-prog-wrap').style.display='none';
+    document.getElementById('no-goal').style.display='block';
+  }
+  const recent=[...getMonth()].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
+  const el=document.getElementById('recent-list');
+  if(!recent.length){el.innerHTML='<div class="empty">아직 지출 내역이 없어요<br>토스 알림을 눌러보세요!</div>';return;}
+  el.innerHTML=recent.map(t=>`
+    <div class="tx-item">
+      <div class="tx-ico" style="background:${CC[t.cat]}22">${CI[t.cat]}</div>
+      <div class="tx-info">
+        <div class="tx-name">${t.name}</div>
+        <div class="tx-sub"><span class="badge b-${t.cat}">${CL[t.cat]}</span>${t.dutch?` <span class="badge b-dutch">더치 ${t.dutchN}명</span>`:''}</div>
+      </div>
+      <div class="tx-amt">-${fmt(t.amount)}</div>
+    </div>`).join('');
+}
+
+function updateAllList(){
+  const el=document.getElementById('all-list');
+  if(!txs.length){el.innerHTML='<div class="empty">내역이 없어요</div>';return;}
+  el.innerHTML=[...txs].sort((a,b)=>new Date(b.date)-new Date(a.date)).map((t,i)=>`
+    <div class="tx-item">
+      <div class="tx-ico" style="background:${CC[t.cat]}22">${CI[t.cat]}</div>
+      <div class="tx-info">
+        <div class="tx-name">${t.name}</div>
+        <div class="tx-sub"><span class="badge b-${t.cat}">${CL[t.cat]}</span>${t.dutch?` <span class="badge b-dutch">더치 ${t.dutchN}명</span>`:''} · ${new Date(t.date).toLocaleDateString('ko-KR',{month:'short',day:'numeric'})}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <div class="tx-amt">-${fmt(t.amount)}</div>
+        <button onclick="delTx(${i})" style="border:none;background:none;cursor:pointer;color:var(--text-secondary);font-size:18px;padding:0 4px" aria-label="삭제">×</button>
+      </div>
+    </div>`).join('');
+}
+
+function delTx(i){const s=[...txs].sort((a,b)=>new Date(b.date)-new Date(a.date));txs=txs.filter(t=>t!==s[i]);save();renderAll();}
+
+function renderAll(){updateHome();updateAllList();renderCharts();}
+
+function goPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('pg-'+id).classList.add('active');btn.classList.add('active');
+  if(id==='chart')setTimeout(renderCharts,50);
+}
+
+function addManual(){
+  const name=document.getElementById('inp-name').value.trim();
+  const amt=parseInt(document.getElementById('inp-amt').value);
+  const cat=document.getElementById('inp-cat').value;
+  const memo=document.getElementById('inp-memo').value.trim();
+  if(!name||!amt||amt<=0){alert('가맹점과 금액을 입력해주세요');return;}
+  txs.push({name,amount:amt,cat,memo,dutch:false,dutchN:null,date:new Date().toISOString()});
+  save();renderAll();
+  ['inp-name','inp-amt','inp-memo'].forEach(id=>document.getElementById(id).value='');
+}
+
+function addDummy(){
+  const b=new Date();
+  [{name:'스타벅스',amount:6500,cat:'cafe',dutch:false,dutchN:null},
+   {name:'배달의민족',amount:22000,cat:'delivery',dutch:false,dutchN:null},
+   {name:'GS25',amount:4300,cat:'etc',dutch:false,dutchN:null},
+   {name:'올리브영',amount:38000,cat:'shop',dutch:false,dutchN:null},
+   {name:'버거킹',amount:9500,cat:'food',dutch:false,dutchN:null},
+   {name:'지하철',amount:1400,cat:'transport',dutch:false,dutchN:null},
+   {name:'요기요',amount:8250,cat:'delivery',dutch:true,dutchN:2},
+   {name:'투썸플레이스',amount:8200,cat:'cafe',dutch:false,dutchN:null},
+   {name:'쿠팡',amount:47000,cat:'shop',dutch:false,dutchN:null},
+   {name:'CGV',amount:14000,cat:'etc',dutch:false,dutchN:null},
+   {name:'마라탕',amount:10000,cat:'food',dutch:true,dutchN:3},
+   {name:'무신사',amount:59000,cat:'shop',dutch:false,dutchN:null},
+  ].forEach((s,i)=>{const d=new Date(b);d.setDate(d.getDate()-i*2);txs.push({...s,memo:'',date:d.toISOString()});});
+  save();renderAll();
+}
+
+function triggerToss(){
+  const s=SAMPLES[tossIdx++%SAMPLES.length];curToss=s;dutchN=2;
+  document.getElementById('modal-title').textContent=`${s.name}에서 ${s.amt.toLocaleString()}원 결제`;
+  document.getElementById('dutch-panel').classList.remove('open');
+  updateDP();document.getElementById('overlay').style.display='flex';
+}
+function closeToss(){document.getElementById('overlay').style.display='none';curToss=null;}
+function overlayClose(e){if(e.target===document.getElementById('overlay'))closeToss();}
+function toggleDutch(){document.getElementById('dutch-panel').classList.toggle('open');}
+function changePeople(d){dutchN=Math.max(2,Math.min(20,dutchN+d));document.getElementById('dutch-count').textContent=dutchN;updateDP();}
+function updateDP(){
+  if(!curToss)return;
+  const share=Math.round(curToss.amt/dutchN);
+  document.getElementById('dp-total').textContent=curToss.amt.toLocaleString()+'원';
+  document.getElementById('dp-n').textContent=dutchN;
+  document.getElementById('dp-share').textContent=share.toLocaleString()+'원';
+}
+function handleToss(action){
+  if(!curToss)return;
+  if(action==='skip'){closeToss();return;}
+  const t={name:curToss.name,cat:curToss.cat,memo:'',dutch:false,dutchN:null,date:new Date().toISOString()};
+  if(action==='dutch'){t.amount=Math.round(curToss.amt/dutchN);t.dutch=true;t.dutchN=dutchN;}
+  else if(action==='etc'){t.amount=curToss.amt;t.cat='etc';t.memo=prompt('메모를 입력하세요','')??'';}
+  else t.amount=curToss.amt;
+  txs.push(t);save();renderAll();closeToss();
+}
+
+function setGoal(){
+  const v=parseInt(document.getElementById('goal-inp').value);
+  if(!v||v<=0){alert('올바른 금액을 입력해주세요');return;}
+  goal=v;localStorage.setItem('sb_goal',v);
+  document.getElementById('goal-status').textContent='✅ 목표 '+fmt(v)+' 설정 완료!';
+  updateHome();
+}
+
+function renderCharts(){renderBar();renderLine();renderHeat();renderPie();}
+
+function renderBar(){
+  const c=document.getElementById('c-bar');if(!c)return;
+  const now=new Date();const labels=[],data=[];
+  for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);labels.push((d.getMonth()+1)+'월');data.push(txs.filter(t=>{const td=new Date(t.date);return td.getMonth()===d.getMonth()&&td.getFullYear()===d.getFullYear();}).reduce((s,t)=>s+t.amount,0));}
+  if(bChart)bChart.destroy();
+  bChart=new Chart(c,{type:'bar',data:{labels,datasets:[{label:'지출',data,backgroundColor:'#B5D4F4',borderColor:'#378ADD',borderWidth:1,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()+'원'},grid:{color:'rgba(128,128,128,.1)'}},x:{grid:{display:false},ticks:{autoSkip:false}}}}});
+}
+function renderLine(){
+  const c=document.getElementById('c-line');if(!c)return;
+  const now=new Date();
+  const data=['1주','2주','3주','4주'].map((_,wi)=>{const s=wi*7+1,e=(wi+1)*7;return txs.filter(t=>{const d=new Date(t.date);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()&&d.getDate()>=s&&d.getDate()<=e;}).reduce((sum,t)=>sum+t.amount,0);});
+  if(lChart)lChart.destroy();
+  lChart=new Chart(c,{type:'line',data:{labels:['1주','2주','3주','4주'],datasets:[{label:'주별 지출',data,borderColor:'#378ADD',backgroundColor:'rgba(55,138,221,.1)',tension:.3,fill:true,pointRadius:5,pointBackgroundColor:'#378ADD'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{ticks:{callback:v=>v.toLocaleString()+'원'},grid:{color:'rgba(128,128,128,.1)'}},x:{grid:{display:false}}}}});
+}
+function renderHeat(){
+  const g=document.getElementById('hm-grid');if(!g)return;
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  const fd=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate();
+  const dt={};getMonth().forEach(t=>{const d=new Date(t.date).getDate();dt[d]=(dt[d]||0)+t.amount;});
+  const mx=Math.max(...Object.values(dt),1);
+  const cells=[];
+  for(let i=0;i<fd;i++)cells.push('<div class="hm-cell"></div>');
+  for(let d=1;d<=dim;d++){
+    const v=dt[d]||0,p=v/mx;
+    let bg='var(--bg-secondary)';
+    if(p>.8)bg='#042C53';else if(p>.6)bg='#185FA5';else if(p>.4)bg='#378ADD';else if(p>.2)bg='#85B7EB';else if(p>0)bg='#E6F1FB';
+    cells.push(`<div class="hm-cell" style="background:${bg};color:${p>.5?'#fff':'var(--text-secondary)'}" title="${d}일 ${v.toLocaleString()}원">${d}</div>`);
+  }
+  g.innerHTML=cells.join('');
+}
+function renderPie(){
+  const c=document.getElementById('c-pie');if(!c)return;
+  const ct={};getMonth().forEach(t=>{ct[t.cat]=(ct[t.cat]||0)+t.amount;});
+  const cats=Object.keys(ct);
+  if(!cats.length){document.getElementById('cat-legend').innerHTML='<div class="empty">데이터 없음</div>';return;}
+  const vals=cats.map(c=>ct[c]),total=vals.reduce((a,b)=>a+b,0),colors=cats.map(c=>CC[c]);
+  if(pChart)pChart.destroy();
+  pChart=new Chart(c,{type:'doughnut',data:{labels:cats.map(c=>CL[c]),datasets:[{data:vals,backgroundColor:colors,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'58%'}});
+  document.getElementById('cat-legend').innerHTML=cats.map((c,i)=>`
+    <div style="display:flex;align-items:center;gap:6px">
+      <div style="width:9px;height:9px;border-radius:2px;background:${colors[i]};flex-shrink:0"></div>
+      <span>${CL[c]}</span><span style="margin-left:auto;color:var(--text-secondary)">${Math.round(vals[i]/total*100)}%</span>
+    </div>`).join('');
+}
+function switchTab(tab,btn){
+  ['monthly','weekly','heatmap','category'].forEach(t=>{const el=document.getElementById('ct-'+t);if(el)el.style.display=t===tab?'block':'none';});
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+  if(tab==='monthly')renderBar();if(tab==='weekly')renderLine();if(tab==='heatmap')renderHeat();if(tab==='category')renderPie();
+}
+async function runAI(type){
+  const mt=getMonth(),total=mt.reduce((s,t)=>s+t.amount,0);
+  const cb=Object.entries(mt.reduce((a,t)=>{a[t.cat]=(a[t.cat]||0)+t.amount;return a;},{})).map(([c,v])=>`${CL[c]} ${v.toLocaleString()}원`).join(', ');
+  const dc=mt.filter(t=>t.cat==='delivery').length;
+  const nd=mt.filter(t=>{const h=new Date(t.date).getHours();return t.cat==='delivery'&&h>=22;}).length;
+  const tl=mt.slice(0,20).map(t=>`${t.name}(${CL[t.cat]}) ${t.amount.toLocaleString()}원`).join(', ');
+  const prompts={
+    analysis:`이번달 가계부:\n총 지출: ${total.toLocaleString()}원\n카테고리별: ${cb||'없음'}\n내역: ${tl||'없음'}\n\n소비 패턴을 분석해서 핵심 인사이트를 3~5줄로 요약해줘. 친근한 말투로.`,
+    plan:`이번달 가계부:\n총 지출: ${total.toLocaleString()}원${goal?'\n목표: '+goal.toLocaleString()+'원':''}\n카테고리별: ${cb||'없음'}\n\n다음달 현실적인 소비 계획을 카테고리별로 5~7줄로 제안해줘.`,
+    habit:`소비 내역: ${cb||'없음'}\n배달 ${dc}회 (야간: ${nd}회)\n\n소비 습관 문제점과 개선법을 3~4가지 친근하게 알려줘.`,
+    card:`카테고리별 지출: ${cb||'없음'}\n총 ${total.toLocaleString()}원\n\n이 소비 패턴에 맞는 카드 또는 통장 2가지 추천. 카드명, 혜택, 연회비, 추천 이유 간결하게.`,
+    improve:`소비: ${cb||'없음'}\n배달 ${dc}회 (야간: ${nd}회)\n\n돈 모으기 진심인 사람 기준으로 지금 당장 고쳐야 할 소비 습관 3가지와 실천 방법.`
+  };
+  const ids={analysis:'ai-main',plan:'ai-main',habit:'ai-main',card:'ai-card',improve:'ai-habit'};
+  const el=document.getElementById(ids[type]);
+  el.innerHTML='<span class="spinner"></span> AI 분석 중...';
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompts[type]}]})});
+    const d=await r.json();
+    el.textContent=d.content?.find(c=>c.type==='text')?.text||'응답 없음';
+  }catch(e){el.textContent='오류가 발생했습니다. 다시 시도해주세요.';}
+}
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+renderAll();
+if(goal>0)document.getElementById('goal-inp').value=goal;
+</script>
+</body>
+</html>
